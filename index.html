@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kendidmyhair — Salon POS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    },
+                    colors: {
+                        salon: {
+                            50: '#faf8f6',
+                            100: '#f3efe9',
+                            200: '#e5ddd2',
+                            300: '#d2c4b3',
+                            400: '#b8a38d',
+                            700: '#5a4a3f',
+                            800: '#3d322b',
+                            900: '#241d19',
+                            gold: '#c8a97e',
+                            muted: '#8c7e74',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @media print {
+            body * { visibility: hidden; }
+            #receipt-print-area, #receipt-print-area * { visibility: visible; }
+            #receipt-print-area {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 300px;
+                padding: 16px;
+                background: white;
+            }
+        }
+    </style>
+</head>
+<body class="bg-salon-50 text-salon-900 font-sans h-screen flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- MOBILE TOP HEADER -->
+    <header class="lg:hidden bg-salon-900 text-white px-4 py-2.5 flex items-center justify-between gap-2 shrink-0 border-b border-salon-800">
+        <div class="flex items-center gap-2 min-w-0">
+            <div class="w-8 h-8 rounded-lg bg-salon-gold/20 text-salon-gold flex items-center justify-center shrink-0 text-sm">
+                <i class="fa-solid fa-scissors"></i>
+            </div>
+            <div class="min-w-0">
+                <h1 class="font-serif font-bold text-sm leading-tight truncate">Kendidmyhair</h1>
+                <select id="mobile-branch-select" onchange="changeActiveBranch(this.value)" class="bg-transparent text-[11px] text-salon-gold font-medium focus:outline-none max-w-[160px] truncate"></select>
+            </div>
+        </div>
+        <button onclick="logoutStaff()" class="text-[11px] bg-salon-800 text-salon-gold px-2.5 py-1.5 rounded-lg font-semibold shrink-0 flex items-center gap-1.5">
+            <i class="fa-solid fa-right-from-bracket"></i> Switch
+        </button>
+    </header>
+
+    <!-- STAFF LOGIN MODAL -->
+    <div id="login-modal" class="fixed inset-0 z-50 bg-salon-900/95 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 space-y-5">
+            <div class="text-center">
+                <div class="w-12 h-12 rounded-2xl bg-salon-900 text-salon-gold flex items-center justify-center mx-auto mb-3 text-xl">
+                    <i class="fa-solid fa-scissors"></i>
+                </div>
+                <h1 class="font-serif text-2xl font-bold tracking-wide">Kendidmyhair</h1>
+                <p class="text-xs text-salon-muted mt-1">Select your account &amp; enter PIN to unlock</p>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="text-xs font-semibold text-salon-700 block mb-1">Staff Account</label>
+                    <select id="login-staff-select" class="w-full bg-salon-50 border border-salon-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-salon-gold"></select>
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-salon-700 block mb-1">4-Digit PIN</label>
+                    <input id="login-pin-input" type="password" maxlength="6" inputmode="numeric" placeholder="••••" onkeydown="if(event.key==='Enter') submitStaffLogin()" class="w-full bg-salon-50 border border-salon-200 rounded-xl px-3 py-2.5 text-center text-lg tracking-widest focus:outline-none focus:border-salon-gold">
+                </div>
+                <p id="login-error" class="text-xs text-red-600 text-center hidden"></p>
+                <button onclick="submitStaffLogin()" class="w-full bg-salon-900 hover:bg-salon-800 text-white font-semibold py-3 rounded-xl text-sm transition">
+                    Unlock POS
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SIDEBAR (Desktop) -->
+    <aside class="hidden lg:flex w-64 bg-salon-900 text-white flex-col justify-between shrink-0">
+        <div class="flex flex-col min-h-0">
+            <div class="p-5 border-b border-salon-800 flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-salon-gold/20 text-salon-gold flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-scissors"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="font-serif font-bold text-base tracking-wide truncate">Kendidmyhair</h1>
+                    <p class="text-[10px] text-salon-400">Salon Point of Sale</p>
+                </div>
+            </div>
+
+            <div class="p-3 border-b border-salon-800">
+                <div class="flex items-center justify-between gap-2 bg-salon-800/70 rounded-xl p-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <div class="w-7 h-7 rounded-lg bg-salon-gold text-salon-900 font-bold text-xs flex items-center justify-center shrink-0" id="active-user-avatar">A</div>
+                        <div class="min-w-0">
+                            <p id="active-user-name" class="text-xs font-semibold truncate">Not signed in</p>
+                            <p id="active-user-role" class="text-[10px] text-salon-400 truncate">—</p>
+                        </div>
+                    </div>
+                    <button onclick="logoutStaff()" title="Switch Staff" class="text-[11px] text-salon-gold hover:text-white px-2 py-1 rounded-lg bg-salon-900/50">
+                        Switch
+                    </button>
+                </div>
+                <div class="mt-2">
+                    <label class="text-[10px] uppercase tracking-wider text-salon-400 block mb-1">Active Branch</label>
+                    <select id="sidebar-branch-select" onchange="changeActiveBranch(this.value)" class="w-full bg-salon-800 border border-salon-700 text-white rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-salon-gold"></select>
+                </div>
+            </div>
+
+            <nav class="p-3 space-y-1 overflow-y-auto">
+                <button data-view="pos" onclick="switchView('pos')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium bg-salon-gold text-salon-900 transition">
+                    <i class="fa-solid fa-cash-register w-4 text-center"></i>
+                    <span>POS / Checkout</span>
+                </button>
+                <button data-view="queue" onclick="switchView('queue')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-salon-300 hover:bg-salon-800 hover:text-white transition">
+                    <i class="fa-solid fa-clock w-4 text-center"></i>
+                    <span>Queue Board</span>
+                </button>
+                <button data-view="clients" onclick="switchView('clients')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-salon-300 hover:bg-salon-800 hover:text-white transition">
+                    <i class="fa-solid fa-users w-4 text-center"></i>
+                    <span>Clients</span>
+                </button>
+                <button data-view="attendance" onclick="switchView('attendance')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-salon-300 hover:bg-salon-800 hover:text-white transition">
+                    <i class="fa-solid fa-calendar-check w-4 text-center"></i>
+                    <span>Attendance</span>
+                </button>
+                <button data-view="reports" data-admin="true" onclick="switchView('reports')" class="nav-btn admin-only w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-salon-300 hover:bg-salon-800 hover:text-white transition">
+                    <i class="fa-solid fa-chart-pie w-4 text-center"></i>
+                    <span>EOD Report</span>
+                </button>
+                <button data-view="transactions" data-admin="true" onclick="switchView('transactions')" class="nav-btn admin-only w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-salon-300 hover:bg-salon-800 hover:text-white transition">
+                    <i class="fa-solid fa-receipt w-4 text-center"></i>
+                    <span>Transactions</span>
+                </button>
+                <button data-view="commissions" data-admin="true" onclick="switchView('commissions')" class="nav-btn admin-only w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-salon-300 hover:bg-salon-800 hover:text-white transition">
+                    <i class="fa-solid fa-percent w-4 text-center"></i>
+                    <span>Commissions</span>
+                </button>
+                <button data-view="manage" data-admin="true" onclick="switchView('manage')" class="nav-btn admin-only w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-salon-300 hover:bg-salon-800 hover:text-white transition">
+                    <i class="fa-solid fa-sliders w-4 text-center"></i>
+                    <span>Manage</span>
+                </button>
+            </nav>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 flex flex-col min-w-0 overflow-hidden pb-16 lg:pb-0">
+
+        <!-- VIEW: POS / CHECKOUT -->
+        <section id="view-pos" class="view-section flex-1 flex flex-col lg:flex-row overflow-hidden">
+            <div class="flex-1 flex flex-col min-w-0 overflow-hidden p-4 lg:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 class="font-serif text-2xl font-bold">Point of Sale</h2>
+                        <p id="pos-branch-label" class="text-xs text-salon-muted">Kendidmyhair</p>
+                    </div>
+                    <div class="relative w-full sm:w-64">
+                        <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-salon-muted text-xs"></i>
+                        <input id="pos-search" type="text" oninput="renderServicesGrid()" placeholder="Search services or products..." class="w-full bg-white border border-salon-200 rounded-xl pl-8 pr-3 py-2 text-xs focus:outline-none focus:border-salon-gold">
+                    </div>
+                </div>
+                <div id="category-tabs" class="flex gap-2 overflow-x-auto pb-2 mb-3 shrink-0"></div>
+                <div id="services-grid" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 overflow-y-auto pb-24 lg:pb-4"></div>
+            </div>
+
+            <!-- Desktop Cart / Ticket Panel -->
+            <div class="hidden lg:flex w-96 bg-white border-l border-salon-200 flex-col shrink-0">
+                <div class="p-4 border-b border-salon-200 flex items-center justify-between">
+                    <h3 class="font-serif font-bold text-lg">Current Ticket</h3>
+                    <button onclick="clearCart()" class="text-xs text-red-500 hover:underline font-medium">Clear</button>
+                </div>
+                <div class="p-3 border-b border-salon-100 flex items-center gap-2">
+                    <i class="fa-solid fa-user text-salon-muted text-xs"></i>
+                    <select id="cart-client-select" onchange="syncClientSelect(this.value)" class="flex-1 bg-salon-50 border border-salon-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none"></select>
+                    <button onclick="promptQuickClient()" class="bg-salon-100 hover:bg-salon-200 text-salon-800 px-2.5 py-1.5 rounded-lg text-xs font-semibold">+</button>
+                </div>
+                <div id="cart-items" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+                <div class="p-4 border-t border-salon-200 bg-salon-50/60 space-y-2.5">
+                    <div class="flex items-center justify-between text-xs gap-2">
+                        <span class="text-salon-muted">Discount</span>
+                        <div class="flex items-center gap-1">
+                            <input id="discount-value" type="number" min="0" value="0" oninput="updateTotals()" class="w-16 bg-white border border-salon-200 rounded-lg px-2 py-1 text-right text-xs">
+                            <select id="discount-type" onchange="updateTotals()" class="bg-white border border-salon-200 rounded-lg px-1.5 py-1 text-xs">
+                                <option value="php">₱</option>
+                                <option value="pct">%</option>
+                            </select>
+                        </div>
+                    </div>
+                    <label class="flex items-center justify-between text-xs cursor-pointer">
+                        <span class="flex items-center gap-2 text-salon-muted">
+                            <input id="vat-toggle" type="checkbox" onchange="updateTotals()" class="rounded">
+                            Add 12% VAT
+                        </span>
+                        <span id="cart-vat">₱0.00</span>
+                    </label>
+                    <div class="flex items-center justify-between text-base font-bold pt-2 border-t border-salon-200">
+                        <span>Total</span>
+                        <span id="cart-total">₱0.00</span>
+                    </div>
+                    <button onclick="openCheckoutModal()" class="w-full bg-salon-900 hover:bg-salon-800 text-white font-semibold py-3 rounded-xl text-sm transition">
+                        Checkout / Pay
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- MOBILE COMPACT CHECKOUT BAR (Only visible on phone in POS view) -->
+        <div id="mobile-checkout-bar" class="lg:hidden fixed bottom-14 left-0 right-0 z-20 bg-white border-t border-salon-200 px-4 py-2.5 flex items-center justify-between gap-3 shadow-lg">
+            <div class="min-w-0">
+                <p id="mobile-cart-count" class="text-[11px] text-salon-muted font-medium">0 items</p>
+                <p id="mobile-cart-total" class="text-base font-bold text-salon-900 leading-tight">₱0.00</p>
+            </div>
+            <button onclick="openCheckoutModal()" class="bg-salon-900 text-white px-5 py-2.5 rounded-xl text-xs font-semibold shrink-0 flex items-center gap-2">
+                <i class="fa-solid fa-bag-shopping"></i> Checkout
+            </button>
+        </div>
+
+        <!-- VIEW: QUEUE BOARD -->
+        <section id="view-queue" class="view-section hidden flex-1 overflow-y-auto p-4 lg:p-6">
+            <div class="max-w-6xl mx-auto space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-serif text-2xl font-bold">Queue Board</h2>
+                        <p class="text-xs text-salon-muted">Track Waiting, In-Chair, and Completed clients</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <input id="queue-client-input" type="text" placeholder="Client name" class="bg-white border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                        <input id="queue-service-input" type="text" placeholder="Service (e.g. Haircut)" class="bg-white border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                        <select id="queue-stylist-select" class="bg-white border border-salon-200 rounded-xl px-3 py-2 text-xs"></select>
+                        <button onclick="addQueueEntry()" class="bg-salon-900 text-white px-4 py-2 rounded-xl text-xs font-semibold">+ Add to Queue</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white rounded-2xl border border-salon-200 p-4">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-amber-700 mb-3">Waiting</h3>
+                        <div id="queue-waiting" class="space-y-2"></div>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-salon-200 p-4">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-blue-700 mb-3">In Chair</h3>
+                        <div id="queue-inchair" class="space-y-2"></div>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-salon-200 p-4">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-3">Completed</h3>
+                        <div id="queue-completed" class="space-y-2"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: CLIENTS -->
+        <section id="view-clients" class="view-section hidden flex-1 overflow-y-auto p-4 lg:p-6">
+            <div class="max-w-4xl mx-auto space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-serif text-2xl font-bold">Clients</h2>
+                        <p class="text-xs text-salon-muted">Manage client profiles and contact info</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <input id="client-name-input" type="text" placeholder="Full name" class="bg-white border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                        <input id="client-phone-input" type="text" placeholder="Mobile number" class="bg-white border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                        <button onclick="addClient()" class="bg-salon-900 text-white px-4 py-2 rounded-xl text-xs font-semibold">+ Add Client</button>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl border border-salon-200 overflow-x-auto">
+                    <table class="w-full text-left text-xs min-w-[420px]">
+                        <thead class="bg-salon-50 border-b border-salon-200 text-salon-muted">
+                            <tr>
+                                <th class="p-3 font-semibold">Name</th>
+                                <th class="p-3 font-semibold">Phone</th>
+                                <th class="p-3 font-semibold text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clients-tbody" class="divide-y divide-salon-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: ATTENDANCE -->
+        <section id="view-attendance" class="view-section hidden flex-1 overflow-y-auto p-4 lg:p-6">
+            <div class="max-w-5xl mx-auto space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-serif text-2xl font-bold">Attendance Sheet</h2>
+                        <p class="text-xs text-salon-muted">Clock in &amp; out with automatic branch tagging</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="openAttendanceModal('in')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                            <i class="fa-solid fa-right-to-bracket"></i> Clock In
+                        </button>
+                        <button onclick="openAttendanceModal('out')" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                            <i class="fa-solid fa-right-from-bracket"></i> Clock Out
+                        </button>
+                        <button onclick="exportAttendanceCSV()" class="bg-white border border-salon-200 hover:bg-salon-50 text-salon-800 px-3 py-2.5 rounded-xl text-xs font-semibold">
+                            <i class="fa-solid fa-file-csv mr-1"></i> Export CSV
+                        </button>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2 bg-white p-3 rounded-2xl border border-salon-200">
+                    <select id="att-branch-filter" onchange="renderAttendance()" class="bg-salon-50 border border-salon-200 rounded-xl px-3 py-1.5 text-xs"></select>
+                    <input id="att-date-filter" type="date" onchange="renderAttendance()" class="bg-salon-50 border border-salon-200 rounded-xl px-3 py-1.5 text-xs">
+                    <button onclick="document.getElementById('att-date-filter').value=''; renderAttendance();" class="text-xs text-salon-muted hover:text-salon-900 px-2">Clear Date</button>
+                </div>
+                <div class="bg-white rounded-2xl border border-salon-200 overflow-x-auto">
+                    <table class="w-full text-left text-xs min-w-[600px]">
+                        <thead class="bg-salon-50 border-b border-salon-200 text-salon-muted">
+                            <tr>
+                                <th class="p-3 font-semibold">Date</th>
+                                <th class="p-3 font-semibold">Name</th>
+                                <th class="p-3 font-semibold">Branch</th>
+                                <th class="p-3 font-semibold">Time In</th>
+                                <th class="p-3 font-semibold">Time Out</th>
+                                <th class="p-3 font-semibold text-right">Hours</th>
+                            </tr>
+                        </thead>
+                        <tbody id="attendance-tbody" class="divide-y divide-salon-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: EOD REPORT (Admin Only) -->
+        <section id="view-reports" class="view-section hidden flex-1 overflow-y-auto p-4 lg:p-6">
+            <div class="max-w-5xl mx-auto space-y-5">
+                <div>
+                    <h2 class="font-serif text-2xl font-bold">End-of-Day Report</h2>
+                    <p class="text-xs text-salon-muted">Today's sales split by payment method &amp; branch comparison</p>
+                </div>
+                <div id="eod-payment-cards" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+                <div class="bg-white rounded-2xl border border-salon-200 overflow-x-auto">
+                    <div class="p-4 border-b border-salon-100">
+                        <h3 class="font-serif font-bold text-base">Branch Comparison (Today)</h3>
+                    </div>
+                    <table class="w-full text-left text-xs min-w-[420px]">
+                        <thead class="bg-salon-50 border-b border-salon-200 text-salon-muted">
+                            <tr>
+                                <th class="p-3 font-semibold">Branch</th>
+                                <th class="p-3 font-semibold text-right">Transactions</th>
+                                <th class="p-3 font-semibold text-right">Total Sales</th>
+                            </tr>
+                        </thead>
+                        <tbody id="eod-branch-tbody" class="divide-y divide-salon-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: TRANSACTIONS (Admin Only) -->
+        <section id="view-transactions" class="view-section hidden flex-1 overflow-y-auto p-4 lg:p-6">
+            <div class="max-w-6xl mx-auto space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-serif text-2xl font-bold">Transactions</h2>
+                        <p class="text-xs text-salon-muted">View all sales and reprint receipts</p>
+                    </div>
+                    <button onclick="exportTransactionsCSV()" class="bg-white border border-salon-200 hover:bg-salon-50 text-salon-800 px-3 py-2 rounded-xl text-xs font-semibold">
+                        <i class="fa-solid fa-file-csv mr-1"></i> Export CSV
+                    </button>
+                </div>
+                <div class="bg-white rounded-2xl border border-salon-200 overflow-x-auto">
+                    <table class="w-full text-left text-xs min-w-[640px]">
+                        <thead class="bg-salon-50 border-b border-salon-200 text-salon-muted">
+                            <tr>
+                                <th class="p-3 font-semibold">Receipt #</th>
+                                <th class="p-3 font-semibold">Date</th>
+                                <th class="p-3 font-semibold">Branch</th>
+                                <th class="p-3 font-semibold">Client</th>
+                                <th class="p-3 font-semibold">Method</th>
+                                <th class="p-3 font-semibold text-right">Total</th>
+                                <th class="p-3 font-semibold text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactions-tbody" class="divide-y divide-salon-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: COMMISSIONS (Admin Only) -->
+        <section id="view-commissions" class="view-section hidden flex-1 overflow-y-auto p-4 lg:p-6">
+            <div class="max-w-6xl mx-auto space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-serif text-2xl font-bold">Stylist Commissions</h2>
+                        <p class="text-xs text-salon-muted">Filter by date range &amp; mark payouts as paid</p>
+                    </div>
+                    <button onclick="exportCommissionsCSV()" class="bg-white border border-salon-200 hover:bg-salon-50 text-salon-800 px-3 py-2 rounded-xl text-xs font-semibold">
+                        <i class="fa-solid fa-file-csv mr-1"></i> Export CSV
+                    </button>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 bg-white p-3 rounded-2xl border border-salon-200">
+                    <select id="comm-range" onchange="renderCommissions()" class="bg-salon-50 border border-salon-200 rounded-xl px-3 py-1.5 text-xs">
+                        <option value="all">All Time</option>
+                        <option value="today">Today</option>
+                        <option value="week">This Week</option>
+                        <option value="month">This Month</option>
+                        <option value="custom">Custom Range</option>
+                    </select>
+                    <input id="comm-from" type="date" onchange="renderCommissions()" class="bg-salon-50 border border-salon-200 rounded-xl px-3 py-1.5 text-xs">
+                    <input id="comm-to" type="date" onchange="renderCommissions()" class="bg-salon-50 border border-salon-200 rounded-xl px-3 py-1.5 text-xs">
+                </div>
+                <div class="bg-white rounded-2xl border border-salon-200 overflow-x-auto">
+                    <table class="w-full text-left text-xs min-w-[600px]">
+                        <thead class="bg-salon-50 border-b border-salon-200 text-salon-muted">
+                            <tr>
+                                <th class="p-3 font-semibold">Stylist</th>
+                                <th class="p-3 font-semibold text-right">Items</th>
+                                <th class="p-3 font-semibold text-right">Gross Sales</th>
+                                <th class="p-3 font-semibold text-right">Rate</th>
+                                <th class="p-3 font-semibold text-right">Commission</th>
+                                <th class="p-3 font-semibold text-center">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="commissions-tbody" class="divide-y divide-salon-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: MANAGE (Admin Only) -->
+        <section id="view-manage" class="view-section hidden flex-1 overflow-y-auto p-4 lg:p-6">
+            <div class="max-w-5xl mx-auto space-y-6">
+                <div>
+                    <h2 class="font-serif text-2xl font-bold">Manage Salon</h2>
+                    <p class="text-xs text-salon-muted">Branches, Staff, Services &amp; Backups</p>
+                </div>
+
+                <!-- Branches -->
+                <div class="bg-white rounded-2xl border border-salon-200 p-4 space-y-3">
+                    <h3 class="font-serif font-bold text-base">Branches</h3>
+                    <div class="flex gap-2">
+                        <input id="new-branch-name" type="text" placeholder="Branch name" class="flex-1 bg-salon-50 border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                        <button onclick="addBranch()" class="bg-salon-900 text-white px-4 py-2 rounded-xl text-xs font-semibold">+ Add</button>
+                    </div>
+                    <div id="manage-branches-list" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <!-- Staff -->
+                <div class="bg-white rounded-2xl border border-salon-200 p-4 space-y-3">
+                    <h3 class="font-serif font-bold text-base">Staff Accounts</h3>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        <input id="new-staff-name" type="text" placeholder="Name" class="bg-salon-50 border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                        <input id="new-staff-role" type="text" placeholder="Role (e.g. Stylist)" class="bg-salon-50 border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                        <input id="new-staff-pin" type="text" placeholder="PIN" class="bg-salon-50 border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                        <input id="new-staff-rate" type="number" placeholder="Comm %" class="bg-salon-50 border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                        <button onclick="addStaff()" class="bg-salon-900 text-white px-4 py-2 rounded-xl text-xs font-semibold">+ Add Staff</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs min-w-[420px]">
+                            <thead class="bg-salon-50 text-salon-muted">
+                                <tr>
+                                    <th class="p-2">Name</th>
+                                    <th class="p-2">Role</th>
+                                    <th class="p-2">Comm %</th>
+                                    <th class="p-2 text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="manage-staff-tbody" class="divide-y divide-salon-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Services -->
+                <div class="bg-white rounded-2xl border border-salon-200 p-4 space-y-3">
+                    <h3 class="font-serif font-bold text-base">Services &amp; Products</h3>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        <input id="new-service-name" type="text" placeholder="Service name" class="bg-salon-50 border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                        <input id="new-service-cat" type="text" placeholder="Category" class="bg-salon-50 border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                        <input id="new-service-price" type="number" min="0" placeholder="Price (₱)" class="bg-salon-50 border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                        <input id="new-service-discount" type="number" min="0" placeholder="Discount (₱)" class="bg-salon-50 border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                        <button onclick="addService()" class="bg-salon-900 text-white px-4 py-2 rounded-xl text-xs font-semibold">+ Add</button>
+                    </div>
+                    <div id="manage-services-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                </div>
+
+                <!-- Backup -->
+                <div class="bg-white rounded-2xl border border-salon-200 p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 class="font-serif font-bold text-base">Backup &amp; Restore</h3>
+                        <p class="text-xs text-salon-muted">Export or import all POS data as a JSON file</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="exportBackupJSON()" class="bg-salon-900 text-white px-4 py-2 rounded-xl text-xs font-semibold">Download Backup</button>
+                        <label class="bg-salon-100 hover:bg-salon-200 text-salon-900 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer">
+                            Import JSON
+                            <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MOBILE BOTTOM NAV -->
+    <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-salon-900 text-white border-t border-salon-800 flex items-center justify-around py-1.5 px-1">
+        <button data-view="pos" onclick="switchView('pos')" class="nav-btn-mob flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] text-salon-gold">
+            <i class="fa-solid fa-cash-register text-sm"></i><span>POS</span>
+        </button>
+        <button data-view="queue" onclick="switchView('queue')" class="nav-btn-mob flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] text-salon-300">
+            <i class="fa-solid fa-clock text-sm"></i><span>Queue</span>
+        </button>
+        <button data-view="attendance" onclick="switchView('attendance')" class="nav-btn-mob flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] text-salon-300">
+            <i class="fa-solid fa-calendar-check text-sm"></i><span>Attend.</span>
+        </button>
+        <button data-view="reports" data-admin="true" onclick="switchView('reports')" class="nav-btn-mob admin-only flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] text-salon-300">
+            <i class="fa-solid fa-chart-pie text-sm"></i><span>EOD</span>
+        </button>
+        <button data-view="commissions" data-admin="true" onclick="switchView('commissions')" class="nav-btn-mob admin-only flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] text-salon-300">
+            <i class="fa-solid fa-percent text-sm"></i><span>Comm.</span>
+        </button>
+        <button data-view="manage" data-admin="true" onclick="switchView('manage')" class="nav-btn-mob admin-only flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] text-salon-300">
+            <i class="fa-solid fa-sliders text-sm"></i><span>Manage</span>
+        </button>
+    </nav>
+
+    <!-- CHECKOUT MODAL (Includes Ticket Summary, Discount & VAT for mobile!) -->
+    <div id="checkout-modal" class="fixed inset-0 z-50 bg-black/60 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="p-4 border-b border-salon-200 flex items-center justify-between">
+                <h3 class="font-serif font-bold text-lg">Checkout</h3>
+                <button onclick="closeCheckoutModal()" class="text-salon-muted hover:text-salon-900"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-4 overflow-y-auto space-y-4">
+                <div class="bg-salon-50 rounded-xl p-3 space-y-2 border border-salon-200">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-salon-700">Order Summary</span>
+                        <button onclick="clearCart(); closeCheckoutModal();" class="text-[11px] text-red-500 font-medium">Clear</button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-user text-salon-muted text-xs"></i>
+                        <select id="modal-client-select" onchange="syncClientSelect(this.value)" class="flex-1 bg-white border border-salon-200 rounded-lg px-2 py-1.5 text-xs"></select>
+                    </div>
+                    <div id="modal-cart-items" class="space-y-2 max-h-40 overflow-y-auto"></div>
+                    <div class="flex items-center justify-between text-xs pt-2 border-t border-salon-200">
+                        <span class="text-salon-muted">Discount</span>
+                        <div class="flex items-center gap-1">
+                            <input id="modal-discount-value" type="number" min="0" value="0" oninput="syncDiscountFromModal()" class="w-16 bg-white border border-salon-200 rounded-lg px-2 py-1 text-right text-xs">
+                            <select id="modal-discount-type" onchange="syncDiscountFromModal()" class="bg-white border border-salon-200 rounded-lg px-1.5 py-1 text-xs">
+                                <option value="php">₱</option>
+                                <option value="pct">%</option>
+                            </select>
+                        </div>
+                    </div>
+                    <label class="flex items-center justify-between text-xs cursor-pointer">
+                        <span class="flex items-center gap-2 text-salon-muted">
+                            <input id="modal-vat-toggle" type="checkbox" onchange="syncVatFromModal()" class="rounded">
+                            Add 12% VAT
+                        </span>
+                        <span id="modal-cart-vat">₱0.00</span>
+                    </label>
+                </div>
+
+                <div class="flex items-center justify-between text-lg font-bold">
+                    <span>Amount Due</span>
+                    <span id="checkout-total">₱0.00</span>
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-salon-700 block mb-2">Payment Method</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="selectPaymentMethod('Cash')" data-method="Cash" class="pay-method-btn border border-salon-900 bg-salon-900 text-white py-2.5 rounded-xl text-xs font-semibold">Cash</button>
+                        <button onclick="selectPaymentMethod('GCash')" data-method="GCash" class="pay-method-btn border border-salon-200 bg-white text-salon-800 py-2.5 rounded-xl text-xs font-semibold">GCash</button>
+                        <button onclick="selectPaymentMethod('Maya')" data-method="Maya" class="pay-method-btn border border-salon-200 bg-white text-salon-800 py-2.5 rounded-xl text-xs font-semibold">Maya</button>
+                        <button onclick="selectPaymentMethod('Card')" data-method="Card" class="pay-method-btn border border-salon-200 bg-white text-salon-800 py-2.5 rounded-xl text-xs font-semibold">Card</button>
+                    </div>
+                </div>
+                <button onclick="completeCheckout()" class="w-full bg-salon-gold hover:opacity-90 text-salon-900 font-bold py-3 rounded-xl text-sm transition">
+                    Confirm &amp; Print Receipt
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ATTENDANCE NAME MODAL -->
+    <div id="attendance-modal" class="fixed inset-0 z-50 bg-black/60 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-5 space-y-4">
+            <h3 id="att-modal-title" class="font-serif font-bold text-lg">Clock In</h3>
+            <div class="space-y-3">
+                <div>
+                    <label class="text-xs font-semibold text-salon-700 block mb-1">Branch</label>
+                    <select id="att-branch-select" class="w-full bg-salon-50 border border-salon-200 rounded-xl px-3 py-2 text-xs"></select>
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-salon-700 block mb-1">Select Staff</label>
+                    <select id="att-staff-select" class="w-full bg-salon-50 border border-salon-200 rounded-xl px-3 py-2 text-xs"></select>
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-salon-700 block mb-1">Or Type Full Name</label>
+                    <input id="att-custom-name" type="text" placeholder="Enter name if not listed" class="w-full bg-salon-50 border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="closeAttendanceModal()" class="flex-1 bg-salon-100 text-salon-800 py-2.5 rounded-xl text-xs font-semibold">Cancel</button>
+                <button onclick="submitAttendance()" class="flex-1 bg-salon-900 text-white py-2.5 rounded-xl text-xs font-semibold">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- RECEIPT MODAL -->
+    <div id="receipt-modal" class="fixed inset-0 z-50 bg-black/60 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-xs rounded-2xl shadow-2xl overflow-hidden">
+            <div id="receipt-print-area" class="p-5 text-xs space-y-2"></div>
+            <div class="p-3 bg-salon-50 border-t border-salon-200 flex gap-2">
+                <button onclick="window.print()" class="flex-1 bg-salon-900 text-white py-2 rounded-xl text-xs font-semibold">Print</button>
+                <button onclick="document.getElementById('receipt-modal').classList.add('hidden'); document.getElementById('receipt-modal').classList.remove('flex');" class="flex-1 bg-salon-200 text-salon-900 py-2 rounded-xl text-xs font-semibold">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- EDIT SERVICE MODAL -->
+    <div id="edit-service-modal" class="fixed inset-0 z-50 bg-black/60 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-5 space-y-4">
+            <h3 class="font-serif font-bold text-lg">Edit Service / Product</h3>
+            <input id="edit-service-id" type="hidden">
+            <div class="space-y-3">
+                <div>
+                    <label class="text-xs font-semibold text-salon-700 block mb-1">Service Name</label>
+                    <input id="edit-service-name" type="text" class="w-full bg-salon-50 border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-salon-700 block mb-1">Category</label>
+                    <input id="edit-service-cat" type="text" class="w-full bg-salon-50 border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-xs font-semibold text-salon-700 block mb-1">Original Price (₱)</label>
+                        <input id="edit-service-price" type="number" min="0" class="w-full bg-salon-50 border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="text-xs font-semibold text-salon-700 block mb-1">Discount (₱)</label>
+                        <input id="edit-service-discount" type="number" min="0" class="w-full bg-salon-50 border border-salon-200 rounded-xl px-3 py-2 text-xs">
+                    </div>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="closeEditServiceModal()" class="flex-1 bg-salon-100 text-salon-800 py-2.5 rounded-xl text-xs font-semibold">Cancel</button>
+                <button onclick="saveEditedService()" class="flex-1 bg-salon-900 text-white py-2.5 rounded-xl text-xs font-semibold">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'kendidmyhair_pos_state_v2';
+        let selectedCategory = 'All';
+        let selectedPaymentMethod = 'Cash';
+        let activeAttendanceAction = 'in';
+
+        function defaultState() {
+            return {
+                activeBranchId: 'b1',
+                currentStaffId: null,
+                selectedClientId: 'walkin',
+                branches: [
+                    { id: 'b1', name: 'Quezon City' },
+                    { id: 'b2', name: 'Montalban' },
+                    { id: 'b3', name: 'Antipolo' },
+                    { id: 'b4', name: 'Bulacan' },
+                ],
+                staff: [
+                    { id: 'admin', name: 'Admin / Owner', role: 'Owner', pin: '1607', isAdmin: true, commRate: 0 },
+                    { id: 's1', name: 'Mia Santos', role: 'Senior Stylist', pin: '1234', isAdmin: false, commRate: 20 },
+                    { id: 's2', name: 'Carlo Reyes', role: 'Colorist', pin: '1234', isAdmin: false, commRate: 25 },
+                    { id: 's3', name: 'Joy Lim', role: 'Nail Tech', pin: '1234', isAdmin: false, commRate: 20 },
+                ],
+                services: [
+                    { id: 'sv1', name: 'Classic Haircut', category: 'Haircuts', price: 350, discount: 0 },
+                    { id: 'sv2', name: 'Style & Blowdry', category: 'Haircuts', price: 500, discount: 0 },
+                    { id: 'sv3', name: 'Balayage Color', category: 'Coloring', price: 3500, discount: 0 },
+                    { id: 'sv4', name: 'Root Touch-Up', category: 'Coloring', price: 1500, discount: 0 },
+                    { id: 'sv5', name: 'Keratin Treatment', category: 'Treatments', price: 2800, discount: 0 },
+                    { id: 'sv6', name: 'Gel Manicure', category: 'Nails', price: 650, discount: 0 },
+                    { id: 'sv7', name: 'Argan Hair Serum', category: 'Products', price: 850, discount: 0 },
+                ],
+                clients: [
+                    { id: 'walkin', name: 'Walk-in Guest', phone: '' },
+                    { id: 'c1', name: 'Andrea Cruz', phone: '0917-123-4567' },
+                ],
+                cart: [],
+                transactions: [],
+                queue: [],
+                attendance: [],
+                paidCommissions: {},
+            };
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return defaultState();
+                const parsed = Object.assign(defaultState(), JSON.parse(raw));
+                const branchMap = {
+                    'b1': 'Quezon City',
+                    'b2': 'Montalban',
+                    'b3': 'Antipolo',
+                    'b4': 'Bulacan',
+                };
+                if (Array.isArray(parsed.branches)) {
+                    parsed.branches = parsed.branches.map(b => branchMap[b.id] ? { ...b, name: branchMap[b.id] } : b);
+                }
+                return parsed;
+            } catch (e) {
+                return defaultState();
+            }
+        }
+
+        let state = loadState();
+        function saveState() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+
+        function php(n) {
+            return '₱' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function todayISO() {
+            return new Date().toISOString().slice(0, 10);
+        }
+
+        function getActiveBranchName() {
+            const b = state.branches.find(x => x.id === state.activeBranchId);
+            return b ? b.name : 'Quezon City';
+        }
+
+        function getCurrentStaff() {
+            return state.staff.find(s => s.id === state.currentStaffId) || null;
+        }
+
+        // ---------- LOGIN ----------
+        function openLoginModal() {
+            const sel = document.getElementById('login-staff-select');
+            sel.innerHTML = state.staff.map(s => `<option value="${s.id}">${s.name} (${s.role})</option>`).join('');
+            document.getElementById('login-pin-input').value = '';
+            document.getElementById('login-error').classList.add('hidden');
+            document.getElementById('login-modal').classList.remove('hidden');
+            document.getElementById('login-modal').classList.add('flex');
+        }
+
+        function submitStaffLogin() {
+            const id = document.getElementById('login-staff-select').value;
+            const pin = document.getElementById('login-pin-input').value.trim();
+            const staff = state.staff.find(s => s.id === id);
+            if (!staff || staff.pin !== pin) {
+                const err = document.getElementById('login-error');
+                err.textContent = 'Incorrect PIN. Please try again.';
+                err.classList.remove('hidden');
+                return;
+            }
+            state.currentStaffId = staff.id;
+            saveState();
+            document.getElementById('login-modal').classList.add('hidden');
+            document.getElementById('login-modal').classList.remove('flex');
+            applyUserUI();
+            switchView('pos');
+        }
+
+        function logoutStaff() {
+            state.currentStaffId = null;
+            saveState();
+            openLoginModal();
+        }
+
+        function applyUserUI() {
+            const u = getCurrentStaff();
+            if (!u) return;
+            document.getElementById('active-user-name').textContent = u.name;
+            document.getElementById('active-user-role').textContent = u.role;
+            document.getElementById('active-user-avatar').textContent = u.name.charAt(0).toUpperCase();
+            document.querySelectorAll('.admin-only').forEach(el => {
+                el.style.display = u.isAdmin ? '' : 'none';
+            });
+        }
+
+        // ---------- BRANCHES ----------
+        function populateBranchSelectors() {
+            const opts = state.branches.map(b => `<option value="${b.id}" ${b.id === state.activeBranchId ? 'selected' : ''}>${b.name}</option>`).join('');
+            document.getElementById('sidebar-branch-select').innerHTML = opts;
+            document.getElementById('mobile-branch-select').innerHTML = opts;
+            document.getElementById('pos-branch-label').textContent = getActiveBranchName();
+            const attFilter = document.getElementById('att-branch-filter');
+            if (attFilter) {
+                attFilter.innerHTML = `<option value="all">All Branches</option>` + state.branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+            }
+        }
+
+        function changeActiveBranch(id) {
+            state.activeBranchId = id;
+            saveState();
+            populateBranchSelectors();
+        }
+
+        // ---------- NAVIGATION ----------
+        function switchView(view) {
+            const u = getCurrentStaff();
+            if (['reports', 'transactions', 'commissions', 'manage'].includes(view) && (!u || !u.isAdmin)) {
+                return;
+            }
+            document.querySelectorAll('.view-section').forEach(s => s.classList.add('hidden'));
+            const target = document.getElementById('view-' + view);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(b => {
+                const active = b.dataset.view === view;
+                b.className = b.className.replace(/bg-salon-gold text-salon-900|text-salon-300 hover:bg-salon-800 hover:text-white/g, '');
+                b.classList.add(...(active ? ['bg-salon-gold', 'text-salon-900'] : ['text-salon-300', 'hover:bg-salon-800', 'hover:text-white']));
+            });
+            document.querySelectorAll('.nav-btn-mob').forEach(b => {
+                b.classList.toggle('text-salon-gold', b.dataset.view === view);
+                b.classList.toggle('text-salon-300', b.dataset.view !== view);
+            });
+
+            const mobBar = document.getElementById('mobile-checkout-bar');
+            if (mobBar) mobBar.style.display = view === 'pos' ? '' : 'none';
+
+            if (view === 'queue') renderQueue();
+            if (view === 'clients') renderClients();
+            if (view === 'attendance') renderAttendance();
+            if (view === 'reports') renderEODReport();
+            if (view === 'transactions') renderTransactions();
+            if (view === 'commissions') renderCommissions();
+            if (view === 'manage') renderManage();
+        }
+
+        // ---------- POS ----------
+        function renderCategories() {
+            const cats = ['All', ...new Set(state.services.map(s => s.category))];
+            document.getElementById('category-tabs').innerHTML = cats.map(c => `
+                <button onclick="selectedCategory='${c}'; renderCategories(); renderServicesGrid();" class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${selectedCategory === c ? 'bg-salon-900 text-white' : 'bg-white border border-salon-200 text-salon-700 hover:bg-salon-100'}">${c}</button>
+            `).join('');
+        }
+
+        function renderServicesGrid() {
+            const q = (document.getElementById('pos-search').value || '').toLowerCase();
+            const list = state.services.filter(s => (selectedCategory === 'All' || s.category === selectedCategory) && s.name.toLowerCase().includes(q));
+            document.getElementById('services-grid').innerHTML = list.map(s => {
+                const disc = Number(s.discount || 0);
+                const finalPrice = Math.max(0, Number(s.price || 0) - disc);
+                return `
+                <button onclick="addToCart('${s.id}')" class="bg-white border border-salon-200 hover:border-salon-gold rounded-2xl p-3.5 text-left transition shadow-sm flex flex-col justify-between min-h-[96px]">
+                    <div>
+                        <span class="text-[10px] uppercase tracking-wider text-salon-muted">${s.category}</span>
+                        <h4 class="font-semibold text-sm text-salon-900 mt-0.5 leading-snug">${s.name}</h4>
+                    </div>
+                    <div class="mt-2">
+                        ${disc > 0 ? `<p class="text-[10px] text-salon-muted line-through leading-none">${php(s.price)}</p>` : ''}
+                        <p class="font-bold text-salon-800 text-sm">${php(finalPrice)} ${disc > 0 ? `<span class="text-[10px] text-emerald-700 font-semibold">(-${php(disc)})</span>` : ''}</p>
+                    </div>
+                </button>
+            `;
+            }).join('');
+        }
+
+        function populateClientSelects() {
+            const opts = state.clients.map(c => `<option value="${c.id}" ${c.id === state.selectedClientId ? 'selected' : ''}>${c.name}</option>`).join('');
+            const dSel = document.getElementById('cart-client-select');
+            const mSel = document.getElementById('modal-client-select');
+            if (dSel) dSel.innerHTML = opts;
+            if (mSel) mSel.innerHTML = opts;
+        }
+
+        function syncClientSelect(val) {
+            state.selectedClientId = val;
+            populateClientSelects();
+        }
+
+        function promptQuickClient() {
+            const name = prompt('Client full name:');
+            if (!name || !name.trim()) return;
+            const phone = prompt('Mobile number (optional):') || '';
+            const c = { id: 'c' + Date.now(), name: name.trim(), phone: phone.trim() };
+            state.clients.push(c);
+            state.selectedClientId = c.id;
+            saveState();
+            populateClientSelects();
+        }
+
+        function addToCart(serviceId) {
+            const svc = state.services.find(s => s.id === serviceId);
+            if (!svc) return;
+            const defaultStylist = state.staff.find(s => !s.isAdmin)?.id || state.staff[0].id;
+            const finalPrice = Math.max(0, Number(svc.price || 0) - Number(svc.discount || 0));
+            state.cart.push({ uid: Date.now() + Math.random(), id: svc.id, name: svc.name, category: svc.category, price: finalPrice, qty: 1, stylistId: defaultStylist });
+            renderCart();
+        }
+
+        function removeFromCart(uid) {
+            state.cart = state.cart.filter(i => i.uid !== uid);
+            renderCart();
+        }
+
+        function updateCartStylist(uid, stylistId) {
+            const item = state.cart.find(i => i.uid === uid);
+            if (item) item.stylistId = stylistId;
+        }
+
+        function updateCartQty(uid, delta) {
+            const item = state.cart.find(i => i.uid === uid);
+            if (!item) return;
+            item.qty = Math.max(1, item.qty + delta);
+            renderCart();
+        }
+
+        function clearCart() {
+            state.cart = [];
+            renderCart();
+        }
+
+        function renderCart() {
+            const stylistOpts = (selId) => state.staff.filter(s => !s.isAdmin).map(s => `<option value="${s.id}" ${s.id === selId ? 'selected' : ''}>${s.name}</option>`).join('');
+            const html = state.cart.length === 0
+                ? `<p class="text-xs text-salon-muted text-center py-8">Tap a service to add it to the ticket.</p>`
+                : state.cart.map(i => `
+                    <div class="bg-white border border-salon-200 rounded-xl p-2.5 text-xs space-y-1.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <span class="font-semibold text-salon-900">${i.name}</span>
+                            <button onclick="removeFromCart(${i.uid})" class="text-red-400 hover:text-red-600"><i class="fa-solid fa-trash-can"></i></button>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <select onchange="updateCartStylist(${i.uid}, this.value)" class="bg-salon-50 border border-salon-200 rounded-lg px-1.5 py-1 text-[11px] flex-1 min-w-0">${stylistOpts(i.stylistId)}</select>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="updateCartQty(${i.uid}, -1)" class="w-5 h-5 rounded bg-salon-100 font-bold">-</button>
+                                <span class="w-5 text-center font-semibold">${i.qty}</span>
+                                <button onclick="updateCartQty(${i.uid}, 1)" class="w-5 h-5 rounded bg-salon-100 font-bold">+</button>
+                            </div>
+                            <span class="font-bold shrink-0">${php(i.price * i.qty)}</span>
+                        </div>
+                    </div>
+                `).join('');
+
+            const dCart = document.getElementById('cart-items');
+            const mCart = document.getElementById('modal-cart-items');
+            if (dCart) dCart.innerHTML = html;
+            if (mCart) mCart.innerHTML = html;
+            updateTotals();
+        }
+
+        function calcTotals() {
+            const subtotal = state.cart.reduce((s, i) => s + (i.price * i.qty), 0);
+            const discVal = parseFloat(document.getElementById('discount-value').value) || 0;
+            const discType = document.getElementById('discount-type').value;
+            const discount = discType === 'pct' ? subtotal * (discVal / 100) : discVal;
+            const afterDisc = Math.max(0, subtotal - discount);
+            const vatOn = document.getElementById('vat-toggle').checked;
+            const vat = vatOn ? afterDisc * 0.12 : 0;
+            const total = afterDisc + vat;
+            return { subtotal, discount, vat, total };
+        }
+
+        function updateTotals() {
+            const { vat, total } = calcTotals();
+            const count = state.cart.reduce((s, i) => s + i.qty, 0);
+            document.getElementById('cart-vat').textContent = php(vat);
+            document.getElementById('cart-total').textContent = php(total);
+            document.getElementById('mobile-cart-count').textContent = `${count} item${count === 1 ? '' : 's'}`;
+            document.getElementById('mobile-cart-total').textContent = php(total);
+            document.getElementById('modal-cart-vat').textContent = php(vat);
+            document.getElementById('checkout-total').textContent = php(total);
+        }
+
+        function syncDiscountFromModal() {
+            document.getElementById('discount-value').value = document.getElementById('modal-discount-value').value;
+            document.getElementById('discount-type').value = document.getElementById('modal-discount-type').value;
+            updateTotals();
+        }
+
+        function syncVatFromModal() {
+            document.getElementById('vat-toggle').checked = document.getElementById('modal-vat-toggle').checked;
+            updateTotals();
+        }
+
+        function openCheckoutModal() {
+            if (state.cart.length === 0) {
+                alert('Please add at least one service or product first.');
+                return;
+            }
+            populateClientSelects();
+            document.getElementById('modal-discount-value').value = document.getElementById('discount-value').value;
+            document.getElementById('modal-discount-type').value = document.getElementById('discount-type').value;
+            document.getElementById('modal-vat-toggle').checked = document.getElementById('vat-toggle').checked;
+            updateTotals();
+            document.getElementById('checkout-modal').classList.remove('hidden');
+            document.getElementById('checkout-modal').classList.add('flex');
+        }
+
+        function closeCheckoutModal() {
+            document.getElementById('checkout-modal').classList.add('hidden');
+            document.getElementById('checkout-modal').classList.remove('flex');
+        }
+
+        function selectPaymentMethod(method) {
+            selectedPaymentMethod = method;
+            document.querySelectorAll('.pay-method-btn').forEach(b => {
+                const active = b.dataset.method === method;
+                b.className = `pay-method-btn border py-2.5 rounded-xl text-xs font-semibold ${active ? 'border-salon-900 bg-salon-900 text-white' : 'border-salon-200 bg-white text-salon-800'}`;
+            });
+        }
+
+        function completeCheckout() {
+            const { subtotal, discount, vat, total } = calcTotals();
+            const client = state.clients.find(c => c.id === state.selectedClientId) || { name: 'Walk-in Guest' };
+            const tx = {
+                id: 'KMH-' + String(state.transactions.length + 1).padStart(6, '0'),
+                date: todayISO(),
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                branchId: state.activeBranchId,
+                branchName: getActiveBranchName(),
+                clientName: client.name,
+                items: JSON.parse(JSON.stringify(state.cart)),
+                subtotal, discount, vat, total,
+                method: selectedPaymentMethod,
+            };
+            state.transactions.unshift(tx);
+            state.cart = [];
+            document.getElementById('discount-value').value = 0;
+            document.getElementById('vat-toggle').checked = false;
+            saveState();
+            closeCheckoutModal();
+            renderCart();
+            showReceipt(tx);
+        }
+
+        function showReceipt(tx) {
+            const area = document.getElementById('receipt-print-area');
+            area.innerHTML = `
+                <div class="text-center border-b border-dashed border-salon-300 pb-2">
+                    <h4 class="font-serif font-bold text-base">Kendidmyhair</h4>
+                    <p class="text-[10px] text-salon-muted">${tx.branchName}</p>
+                    <p class="text-[10px] text-salon-muted">${tx.id} · ${tx.date} ${tx.time || ''}</p>
+                    <p class="text-[10px]">Client: ${tx.clientName}</p>
+                </div>
+                <div class="space-y-1 py-2 border-b border-dashed border-salon-300">
+                    ${tx.items.map(i => `<div class="flex justify-between"><span>${i.qty}x ${i.name}</span><span>${php(i.price * i.qty)}</span></div>`).join('')}
+                </div>
+                <div class="space-y-1 pt-1">
+                    <div class="flex justify-between text-salon-muted"><span>Subtotal</span><span>${php(tx.subtotal)}</span></div>
+                    ${tx.discount > 0 ? `<div class="flex justify-between text-emerald-700"><span>Discount</span><span>-${php(tx.discount)}</span></div>` : ''}
+                    ${tx.vat > 0 ? `<div class="flex justify-between text-salon-muted"><span>VAT (12%)</span><span>${php(tx.vat)}</span></div>` : ''}
+                    <div class="flex justify-between font-bold text-sm pt-1 border-t border-salon-200"><span>Total (${tx.method})</span><span>${php(tx.total)}</span></div>
+                </div>
+                <p class="text-center text-[10px] text-salon-muted pt-3">Thank you for visiting Kendidmyhair!</p>
+            `;
+            document.getElementById('receipt-modal').classList.remove('hidden');
+            document.getElementById('receipt-modal').classList.add('flex');
+        }
+
+        // ---------- QUEUE ----------
+        function renderQueue() {
+            const sel = document.getElementById('queue-stylist-select');
+            sel.innerHTML = state.staff.filter(s => !s.isAdmin).map(s => `<option value="${s.name}">${s.name}</option>`).join('');
+            const cols = { waiting: 'queue-waiting', inchair: 'queue-inchair', completed: 'queue-completed' };
+            Object.entries(cols).forEach(([status, elId]) => {
+                const items = state.queue.filter(q => q.status === status);
+                document.getElementById(elId).innerHTML = items.length === 0
+                    ? `<p class="text-xs text-salon-muted">No clients</p>`
+                    : items.map(q => `
+                        <div class="bg-salon-50 border border-salon-200 rounded-xl p-3 text-xs space-y-2">
+                            <div>
+                                <p class="font-bold">${q.client}</p>
+                                <p class="text-salon-muted">${q.service} · ${q.stylist}</p>
+                            </div>
+                            <div class="flex gap-1.5">
+                                ${status === 'waiting' ? `<button onclick="moveQueue('${q.id}','inchair')" class="flex-1 bg-blue-600 text-white py-1 rounded-lg font-semibold">Seat</button>` : ''}
+                                ${status === 'inchair' ? `<button onclick="moveQueue('${q.id}','completed')" class="flex-1 bg-emerald-600 text-white py-1 rounded-lg font-semibold">Done</button>` : ''}
+                                <button onclick="deleteQueue('${q.id}')" class="px-2 py-1 rounded-lg bg-salon-200 text-salon-700">×</button>
+                            </div>
+                        </div>
+                    `).join('');
+            });
+        }
+
+        function addQueueEntry() {
+            const client = document.getElementById('queue-client-input').value.trim();
+            const service = document.getElementById('queue-service-input').value.trim() || 'Service';
+            const stylist = document.getElementById('queue-stylist-select').value;
+            if (!client) return;
+            state.queue.push({ id: 'q' + Date.now(), client, service, stylist, status: 'waiting' });
+            document.getElementById('queue-client-input').value = '';
+            document.getElementById('queue-service-input').value = '';
+            saveState();
+            renderQueue();
+        }
+
+        function moveQueue(id, status) {
+            const q = state.queue.find(x => x.id === id);
+            if (q) q.status = status;
+            saveState();
+            renderQueue();
+        }
+
+        function deleteQueue(id) {
+            state.queue = state.queue.filter(x => x.id !== id);
+            saveState();
+            renderQueue();
+        }
+
+        // ---------- CLIENTS ----------
+        function renderClients() {
+            document.getElementById('clients-tbody').innerHTML = state.clients.map(c => `
+                <tr>
+                    <td class="p-3 font-semibold">${c.name}</td>
+                    <td class="p-3 text-salon-muted">${c.phone || '—'}</td>
+                    <td class="p-3 text-right">${c.id !== 'walkin' ? `<button onclick="deleteClient('${c.id}')" class="text-red-500 hover:underline">Remove</button>` : ''}</td>
+                </tr>
+            `).join('');
+        }
+
+        function addClient() {
+            const name = document.getElementById('client-name-input').value.trim();
+            const phone = document.getElementById('client-phone-input').value.trim();
+            if (!name) return;
+            state.clients.push({ id: 'c' + Date.now(), name, phone });
+            document.getElementById('client-name-input').value = '';
+            document.getElementById('client-phone-input').value = '';
+            saveState();
+            populateClientSelects();
+            renderClients();
+        }
+
+        function deleteClient(id) {
+            state.clients = state.clients.filter(c => c.id !== id);
+            saveState();
+            populateClientSelects();
+            renderClients();
+        }
+
+        // ---------- ATTENDANCE ----------
+        function openAttendanceModal(action) {
+            activeAttendanceAction = action;
+            document.getElementById('att-modal-title').textContent = action === 'in' ? 'Clock In' : 'Clock Out';
+            document.getElementById('att-branch-select').innerHTML = state.branches.map(b => `<option value="${b.id}" ${b.id === state.activeBranchId ? 'selected' : ''}>${b.name}</option>`).join('');
+            document.getElementById('att-staff-select').innerHTML = state.staff.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
+            document.getElementById('att-custom-name').value = '';
+            document.getElementById('attendance-modal').classList.remove('hidden');
+            document.getElementById('attendance-modal').classList.add('flex');
+        }
+
+        function closeAttendanceModal() {
+            document.getElementById('attendance-modal').classList.add('hidden');
+            document.getElementById('attendance-modal').classList.remove('flex');
+        }
+
+        function submitAttendance() {
+            const branchId = document.getElementById('att-branch-select').value;
+            const branch = state.branches.find(b => b.id === branchId) || { name: getActiveBranchName() };
+            const custom = document.getElementById('att-custom-name').value.trim();
+            const name = custom || document.getElementById('att-staff-select').value;
+            const now = new Date();
+            const date = todayISO();
+            const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            if (activeAttendanceAction === 'in') {
+                state.attendance.unshift({
+                    id: 'a' + Date.now(), date, name, branchId, branchName: branch.name,
+                    timeIn: timeStr, timeInMs: now.getTime(), timeOut: '—', hours: '—'
+                });
+            } else {
+                const open = state.attendance.find(a => a.name === name && a.date === date && a.timeOut === '—');
+                if (open) {
+                    open.timeOut = timeStr;
+                    open.hours = ((now.getTime() - open.timeInMs) / 3600000).toFixed(2) + ' hrs';
+                } else {
+                    state.attendance.unshift({
+                        id: 'a' + Date.now(), date, name, branchId, branchName: branch.name,
+                        timeIn: '—', timeInMs: now.getTime(), timeOut: timeStr, hours: '—'
+                    });
+                }
+            }
+            saveState();
+            closeAttendanceModal();
+            renderAttendance();
+        }
+
+        function renderAttendance() {
+            const bf = document.getElementById('att-branch-filter').value;
+            const df = document.getElementById('att-date-filter').value;
+            const list = state.attendance.filter(a => (bf === 'all' || a.branchId === bf) && (!df || a.date === df));
+            document.getElementById('attendance-tbody').innerHTML = list.length === 0
+                ? `<tr><td colspan="6" class="p-6 text-center text-salon-muted">No attendance records found.</td></tr>`
+                : list.map(a => `
+                    <tr>
+                        <td class="p-3">${a.date}</td>
+                        <td class="p-3 font-semibold">${a.name}</td>
+                        <td class="p-3">${a.branchName}</td>
+                        <td class="p-3 text-emerald-700 font-medium">${a.timeIn}</td>
+                        <td class="p-3 text-amber-700 font-medium">${a.timeOut}</td>
+                        <td class="p-3 text-right font-semibold">${a.hours}</td>
+                    </tr>
+                `).join('');
+        }
+
+        // ---------- EOD REPORT ----------
+        function renderEODReport() {
+            const today = todayISO();
+            const txs = state.transactions.filter(t => t.date === today);
+            const methods = ['Cash', 'GCash', 'Maya', 'Card'];
+            document.getElementById('eod-payment-cards').innerHTML = methods.map(m => {
+                const sum = txs.filter(t => t.method === m).reduce((s, t) => s + t.total, 0);
+                return `
+                    <div class="bg-white rounded-2xl border border-salon-200 p-4">
+                        <p class="text-xs text-salon-muted font-medium">${m}</p>
+                        <p class="text-xl font-bold mt-1">${php(sum)}</p>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('eod-branch-tbody').innerHTML = state.branches.map(b => {
+                const bTxs = txs.filter(t => t.branchId === b.id);
+                const sum = bTxs.reduce((s, t) => s + t.total, 0);
+                return `
+                    <tr>
+                        <td class="p-3 font-semibold">${b.name}</td>
+                        <td class="p-3 text-right">${bTxs.length}</td>
+                        <td class="p-3 text-right font-bold">${php(sum)}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ---------- TRANSACTIONS ----------
+        function renderTransactions() {
+            document.getElementById('transactions-tbody').innerHTML = state.transactions.length === 0
+                ? `<tr><td colspan="7" class="p-6 text-center text-salon-muted">No transactions yet.</td></tr>`
+                : state.transactions.map(t => `
+                    <tr>
+                        <td class="p-3 font-semibold">${t.id}</td>
+                        <td class="p-3">${t.date}</td>
+                        <td class="p-3">${t.branchName}</td>
+                        <td class="p-3">${t.clientName}</td>
+                        <td class="p-3">${t.method}</td>
+                        <td class="p-3 text-right font-bold">${php(t.total)}</td>
+                        <td class="p-3 text-right"><button onclick='showReceipt(${JSON.stringify(t).replace(/'/g, "&apos;")})' class="text-salon-gold font-semibold hover:underline">View</button></td>
+                    </tr>
+                `).join('');
+        }
+
+        // ---------- COMMISSIONS ----------
+        function getFilteredCommissionTxs() {
+            const range = document.getElementById('comm-range').value;
+            const today = new Date();
+            const todayStr = todayISO();
+            const from = document.getElementById('comm-from').value;
+            const to = document.getElementById('comm-to').value;
+            return state.transactions.filter(t => {
+                if (range === 'today') return t.date === todayStr;
+                if (range === 'week') {
+                    const diff = (today - new Date(t.date)) / 86400000;
+                    return diff <= 7;
+                }
+                if (range === 'month') return t.date.slice(0, 7) === todayStr.slice(0, 7);
+                if (range === 'custom') {
+                    if (from && t.date < from) return false;
+                    if (to && t.date > to) return false;
+                }
+                return true;
+            });
+        }
+
+        function toggleCommPaid(key) {
+            state.paidCommissions[key] = !state.paidCommissions[key];
+            saveState();
+            renderCommissions();
+        }
+
+        function renderCommissions() {
+            const txs = getFilteredCommissionTxs();
+            const range = document.getElementById('comm-range').value;
+            document.getElementById('commissions-tbody').innerHTML = state.staff.filter(s => !s.isAdmin).map(st => {
+                let items = 0, gross = 0;
+                txs.forEach(t => t.items.forEach(i => { if (i.stylistId === st.id) { items += i.qty; gross += i.price * i.qty; } }));
+                const comm = gross * (st.commRate / 100);
+                const key = `${st.id}_${range}`;
+                const paid = !!state.paidCommissions[key];
+                return `
+                    <tr>
+                        <td class="p-3 font-semibold">${st.name}</td>
+                        <td class="p-3 text-right">${items}</td>
+                        <td class="p-3 text-right">${php(gross)}</td>
+                        <td class="p-3 text-right">${st.commRate}%</td>
+                        <td class="p-3 text-right font-bold">${php(comm)}</td>
+                        <td class="p-3 text-center">
+                            <button onclick="toggleCommPaid('${key}')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold ${paid ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                                ${paid ? 'Paid' : 'Mark as Paid'}
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ---------- MANAGE ----------
+        function renderManage() {
+            document.getElementById('manage-branches-list').innerHTML = state.branches.map(b => `
+                <span class="bg-salon-100 text-salon-800 px-3 py-1.5 rounded-full text-xs font-semibold">${b.name}</span>
+            `).join('');
+
+            document.getElementById('manage-staff-tbody').innerHTML = state.staff.map(s => `
+                <tr>
+                    <td class="p-2 font-semibold">${s.name}</td>
+                    <td class="p-2">${s.role}</td>
+                    <td class="p-2">${s.commRate}%</td>
+                    <td class="p-2 text-right">${!s.isAdmin ? `<button onclick="deleteStaff('${s.id}')" class="text-red-500 hover:underline">Remove</button>` : 'Owner'}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('manage-services-list').innerHTML = state.services.map(s => {
+                const disc = Number(s.discount || 0);
+                const finalPrice = Math.max(0, Number(s.price || 0) - disc);
+                return `
+                <div class="flex items-center justify-between gap-2 bg-salon-50 border border-salon-200 rounded-xl p-2.5 text-xs">
+                    <div class="min-w-0">
+                        <p class="font-semibold truncate">${s.name} <span class="font-normal text-salon-muted">(${s.category})</span></p>
+                        <p class="text-[11px]">
+                            ${disc > 0 ? `<span class="line-through text-salon-muted mr-1">${php(s.price)}</span><span class="font-bold text-emerald-700">${php(finalPrice)}</span>` : `<span class="font-bold">${php(s.price)}</span>`}
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button onclick="openEditServiceModal('${s.id}')" class="text-salon-gold font-semibold hover:underline">Edit</button>
+                        <button onclick="deleteService('${s.id}')" class="text-red-500 hover:underline">Remove</button>
+                    </div>
+                </div>
+            `;
+            }).join('');
+        }
+
+        function addBranch() {
+            const name = document.getElementById('new-branch-name').value.trim();
+            if (!name) return;
+            state.branches.push({ id: 'b' + Date.now(), name });
+            document.getElementById('new-branch-name').value = '';
+            saveState();
+            populateBranchSelectors();
+            renderManage();
+        }
+
+        function addStaff() {
+            const name = document.getElementById('new-staff-name').value.trim();
+            const role = document.getElementById('new-staff-role').value.trim() || 'Stylist';
+            const pin = document.getElementById('new-staff-pin').value.trim() || '1234';
+            const commRate = parseFloat(document.getElementById('new-staff-rate').value) || 20;
+            if (!name) return;
+            state.staff.push({ id: 's' + Date.now(), name, role, pin, isAdmin: false, commRate });
+            document.getElementById('new-staff-name').value = '';
+            saveState();
+            renderManage();
+        }
+
+        function deleteStaff(id) {
+            state.staff = state.staff.filter(s => s.id !== id);
+            saveState();
+            renderManage();
+        }
+
+        function addService() {
+            const name = document.getElementById('new-service-name').value.trim();
+            const category = document.getElementById('new-service-cat').value.trim() || 'Services';
+            const price = parseFloat(document.getElementById('new-service-price').value) || 0;
+            const discount = parseFloat(document.getElementById('new-service-discount').value) || 0;
+            if (!name) return;
+            state.services.push({ id: 'sv' + Date.now(), name, category, price, discount });
+            document.getElementById('new-service-name').value = '';
+            document.getElementById('new-service-price').value = '';
+            document.getElementById('new-service-discount').value = '';
+            saveState();
+            renderCategories();
+            renderServicesGrid();
+            renderManage();
+        }
+
+        function openEditServiceModal(id) {
+            const s = state.services.find(x => x.id === id);
+            if (!s) return;
+            document.getElementById('edit-service-id').value = s.id;
+            document.getElementById('edit-service-name').value = s.name;
+            document.getElementById('edit-service-cat').value = s.category;
+            document.getElementById('edit-service-price').value = s.price;
+            document.getElementById('edit-service-discount').value = s.discount || 0;
+            document.getElementById('edit-service-modal').classList.remove('hidden');
+            document.getElementById('edit-service-modal').classList.add('flex');
+        }
+
+        function closeEditServiceModal() {
+            document.getElementById('edit-service-modal').classList.add('hidden');
+            document.getElementById('edit-service-modal').classList.remove('flex');
+        }
+
+        function saveEditedService() {
+            const id = document.getElementById('edit-service-id').value;
+            const s = state.services.find(x => x.id === id);
+            if (!s) return;
+            s.name = document.getElementById('edit-service-name').value.trim() || s.name;
+            s.category = document.getElementById('edit-service-cat').value.trim() || s.category;
+            s.price = parseFloat(document.getElementById('edit-service-price').value) || 0;
+            s.discount = parseFloat(document.getElementById('edit-service-discount').value) || 0;
+            saveState();
+            closeEditServiceModal();
+            renderCategories();
+            renderServicesGrid();
+            renderManage();
+        }
+
+        function deleteService(id) {
+            state.services = state.services.filter(s => s.id !== id);
+            saveState();
+            renderCategories();
+            renderServicesGrid();
+            renderManage();
+        }
+
+        // ---------- CSV & BACKUP ----------
+        function downloadFile(filename, content, type = 'text/csv') {
+            const blob = new Blob([content], { type });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = filename;
+            a.click();
+        }
+
+        function exportTransactionsCSV() {
+            const rows = [['Receipt #', 'Date', 'Branch', 'Client', 'Method', 'Total']];
+            state.transactions.forEach(t => rows.push([t.id, t.date, t.branchName, t.clientName, t.method, t.total]));
+            downloadFile('kendidmyhair_transactions.csv', rows.map(r => r.join(',')).join('\n'));
+        }
+
+        function exportCommissionsCSV() {
+            const txs = getFilteredCommissionTxs();
+            const rows = [['Stylist', 'Items', 'Gross Sales', 'Rate %', 'Commission']];
+            state.staff.filter(s => !s.isAdmin).forEach(st => {
+                let items = 0, gross = 0;
+                txs.forEach(t => t.items.forEach(i => { if (i.stylistId === st.id) { items += i.qty; gross += i.price * i.qty; } }));
+                rows.push([st.name, items, gross, st.commRate, gross * (st.commRate / 100)]);
+            });
+            downloadFile('kendidmyhair_commissions.csv', rows.map(r => r.join(',')).join('\n'));
+        }
+
+        function exportAttendanceCSV() {
+            const rows = [['Date', 'Name', 'Branch', 'Time In', 'Time Out', 'Hours']];
+            state.attendance.forEach(a => rows.push([a.date, a.name, a.branchName, a.timeIn, a.timeOut, a.hours]));
+            downloadFile('kendidmyhair_attendance.csv', rows.map(r => r.join(',')).join('\n'));
+        }
+
+        function exportBackupJSON() {
+            downloadFile('kendidmyhair_backup.json', JSON.stringify(state, null, 2), 'application/json');
+        }
+
+        function importBackupJSON(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    state = Object.assign(defaultState(), JSON.parse(reader.result));
+                    saveState();
+                    location.reload();
+                } catch (err) {}
+            };
+            reader.readAsText(file);
+        }
+
+        // ---------- INIT ----------
+        window.addEventListener('load', () => {
+            populateBranchSelectors();
+            populateClientSelects();
+            renderCategories();
+            renderServicesGrid();
+            renderCart();
+            if (state.currentStaffId && getCurrentStaff()) {
+                document.getElementById('login-modal').classList.add('hidden');
+                applyUserUI();
+                switchView('pos');
+            } else {
+                openLoginModal();
+            }
+        });
+    </script>
+</body>
+</html>
